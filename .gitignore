@@ -1,0 +1,40 @@
+# Python / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Checkpoints, trajectories, logs, and generated outputs
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.npy
+*.npz
+*.pkl
+*.h5
+*.hdf5
+*.log
+.cache/
+wandb/
+swanlog/
+outputs/
+results/
+checkpoints/
+data/*/gt/
+data/*/raw/
+runs/
+logs/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

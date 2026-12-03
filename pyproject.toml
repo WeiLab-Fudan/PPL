@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "msampler"
+version = "0.1.0"
+description = "PPL: Physical Prior Lifted Continuous GFlowNets for Boltzmann Sampling"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = [
+    "torch>=2.0.0",
+    "numpy>=1.21.0",
+    "scipy>=1.7.0",
+    "tqdm>=4.62.0",
+    "tyro>=0.5.0",
+    "accelerate>=0.20.0",
+    "PyYAML>=5.4",
+    "POT>=0.9.0",
+]
+
+[project.optional-dependencies]
+# Energy evaluation for Alanine Dipeptide (and related molecular systems).
+# bgflow is not on PyPI; install from its public Git mirror if needed.
+openmm = [
+    "openmm>=8.0.0",
+]
+# Trajectory ingestion for ADP ground-truth preparation.
+mdtraj = [
+    "MDAnalysis>=2.4.0",
+]
+# Optional run logging.
+logging = [
+    "swanlab>=0.3.0",
+    "python-dotenv>=1.0.0",
+]
+dev = [
+    "pytest>=7.0.0",
+    "black>=22.0.0",
+    "isort>=5.10.0",
+]
+
+[project.urls]
+Homepage = "https://weilab-fudan.github.io/PPL/"
+Repository = "https://github.com/WeiLab-Fudan/PPL"
+
+[project.scripts]
+msampler-train = "msampler.train:main_cli"
+msampler-eval = "msampler.eval:main_cli"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["msampler*"]
+
+[tool.black]
+line-length = 100
+target-version = ["py39", "py310", "py311"]
+
+[tool.isort]
+profile = "black"
+line_length = 100

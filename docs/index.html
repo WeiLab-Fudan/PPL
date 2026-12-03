@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PPL: High-Fidelity Boltzmann Sampling via Physical Prior Lifted Continuous GFlowNets</title>
+  <meta name="description" content="NeurIPS 2026 — Physical Prior Lifted continuous GFlowNets (PPL) with Reference-Weighted Trajectory Balance (RWTB) for high-fidelity Boltzmann sampling.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="topbar">
+    <div class="topbar-inner">
+      <a class="topbar-brand" href="#">
+        <img src="assets/figures/fudan_seal.png" alt="Fudan University seal">
+        <span>PPL · NeurIPS 2026</span>
+      </a>
+      <div class="topbar-links">
+        <a href="#video">Video</a>
+        <a href="#abstract">Motivation</a>
+        <a href="#method">Method</a>
+        <a href="#results">Results</a>
+        <a href="#poster">Poster</a>
+        <a href="#code">Code</a>
+        <a href="#citation">BibTeX</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="container">
+      <div class="venue-badge">NeurIPS 2026 · Main Track</div>
+      <h1>High-Fidelity Boltzmann Sampling via Physical Prior Lifted Continuous GFlowNets</h1>
+
+      <div class="authors">
+        <span class="author-item">Xizhi Tian<sup>1</sup></span>
+        <span class="author-item">Wenhao Deng<sup>2</sup></span>
+        <span class="author-item">Haojia Hui<sup>1</sup></span>
+        <span class="author-item">Hang Chen<sup>1</sup></span>
+        <span class="author-item">Long Wei<sup>1,*</sup></span>
+      </div>
+
+      <div class="affiliations">
+        <span class="affil-item">
+          <img class="affil-seal" src="assets/figures/fudan_seal.png" alt="Fudan University seal">
+          <span><sup>1</sup>Fudan University</span>
+        </span>
+        <span class="affil-item">
+          <span><sup>2</sup>University of Glasgow</span>
+        </span>
+      </div>
+
+      <div class="author-notes">
+        <code>tianxizhi@fudan.edu.cn</code> &nbsp;·&nbsp; <sup>*</sup>Corresponding author: Long Wei (<code>weilong@fudan.edu.cn</code>)
+      </div>
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://neurips.cc/virtual/2026/poster/154030" target="_blank" rel="noopener">Paper (NeurIPS)</a>
+        <a class="btn" href="assets/paper/PPL_NeurIPS2026.pdf" target="_blank" rel="noopener">Paper PDF</a>
+        <a class="btn" href="https://github.com/WeiLab-Fudan/PPL" target="_blank" rel="noopener">GitHub Code</a>
+        <a class="btn" href="#video">Video Presentation</a>
+        <a class="btn" href="assets/poster/PPL_NeurIPS2026_poster_v17.pdf" target="_blank" rel="noopener">Poster PDF</a>
+        <a class="btn" href="#citation">BibTeX</a>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value">36×</div>
+          <div class="stat-label">LJ-55 Training Speedup</div>
+          <div class="stat-sub">5.07 h vs. ASBS 184.71 h</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">0.03</div>
+          <div class="stat-label">ADP Joint <i>W</i><sub>2</sub></div>
+          <div class="stat-sub">ASBS: 0.25 · lower is better</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">1.583</div>
+          <div class="stat-label">Chignolin Energy <i>W</i><sub>2</sub></div>
+          <div class="stat-sub">SNIS: 10.811 · SMC: 8.842</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">267D</div>
+          <div class="stat-label">Protein-Scale Sampling</div>
+          <div class="stat-sub">Amortized single-ODE inference</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section id="video" class="alt-bg">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">Explainer Video</div>
+        <h2>Overview Presentation (English)</h2>
+        <p class="section-lead">
+          A 4-minute visual walkthrough of the Boltzmann sampling challenge, why decoupling the exploratory reference from the learned generator stabilizes continuous GFlowNet training, and empirical highlights through 267D Chignolin.
+        </p>
+      </div>
+      <div class="video-frame">
+        <video controls playsinline preload="metadata" poster="assets/figures/method_overview.png">
+          <source src="assets/video/PPL_Gemini_1080p_EN.mp4" type="video/mp4">
+          Your browser does not support HTML5 video. You can <a href="assets/video/PPL_Gemini_1080p_EN.mp4">download the video directly</a>.
+        </video>
+      </div>
+      <p class="caption-note">
+        1080p English presentation · <a href="assets/video/PPL_Gemini_1080p_EN.mp4" download>Download MP4 (20.4 MB)</a>
+      </p>
+    </div>
+  </section>
+
+  <section id="abstract">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">Motivation &amp; Abstract</div>
+        <h2>Why Physical Prior Lifting?</h2>
+      </div>
+      <div class="two-col">
+        <div>
+          <div class="abstract-box">
+            Sampling high-dimensional Boltzmann distributions <i>&pi;</i>(<i>x</i>) &prop; exp[&minus;<i>&beta;E</i>(<i>x</i>)] is fundamental yet challenging. Classical MCMC methods incur prohibitive computational costs, while modern generative approaches such as diffusion models and Schrödinger bridges struggle to incorporate informative physical priors. GFlowNets offer a promising alternative, yet existing continuous variants suffer from training instability. In this paper, we propose <strong>Physical Prior Lifted continuous GFlowNets (PPL)</strong>, a framework that encodes physical prior information through a reference space equipped with a reference distribution and a mapping to the original configuration space. The sampling process is learned via a <strong>Reference-Weighted Trajectory Balance (RWTB)</strong> loss, yielding stable training dynamics, efficient learning, and rigorous theoretical guarantees.
+          </div>
+          <div class="challenge-list">
+            <div class="challenge-item">
+              <strong>Classical MCMC</strong>
+              Long sequential trajectories struggle to cross high energy barriers between distant conformational basins.
+            </div>
+            <div class="challenge-item">
+              <strong>Diffusion &amp; Schrödinger Bridges</strong>
+              Integrating physical priors remains difficult, and forward rollouts in high dimensions risk entering steric-clash regions.
+            </div>
+            <div class="challenge-item">
+              <strong>Coupled Continuous GFlowNets</strong>
+              Using an evolving policy to generate its own training trajectories induces severe non-stationarity and training instability.
+            </div>
+          </div>
+        </div>
+        <div class="figure-card">
+          <img src="assets/figures/motivation_setup.png" alt="Boltzmann sampling setup showing separated basins on an energy surface">
+          <div class="figure-caption">
+            <strong>Problem Setup:</strong> Recovering the Boltzmann distribution <i>P</i>(<i>x</i>) &prop; exp[&minus;<i>E</i>(<i>x</i>)/<i>k</i><sub>B</sub><i>T</i>] requires visiting separated conformational basins (e.g., C7<sub>eq</sub>, C7<sub>ax</sub>, &alpha;<sub>R</sub>) <em>and</em> matching their true integrated relative probabilities rather than finding a single energy minimum.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="method" class="alt-bg">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">Methodology</div>
+        <h2>Decoupled Reference Lifting &amp; RWTB</h2>
+        <p class="section-lead">
+          PPL freezes a tractable physical reference mechanism (<i>R</i><sub>&theta;</sub>, &pi;<sub>ref</sub>) to supply exploratory configurations, and corrects its proposal bias during GFlowNet training via importance-weighted Trajectory Balance residuals.
+        </p>
+      </div>
+
+      <div class="figure-card" style="margin-bottom: 22px;">
+        <img src="assets/figures/method_overview.png" alt="PPL three-stage training and inference framework">
+        <div class="figure-caption">
+          <strong>PPL Framework:</strong> Physical priors or exploratory Parallel Tempering proxies construct a fixed reference map <i>x</i> = <i>R</i><sub>&theta;</sub>(<i>y</i>) from &pi;<sub>ref</sub>. Importance weights &omega;<sub>&theta;</sub>(<i>y</i>) weight the squared Trajectory Balance residual in the RWTB objective to train the velocity field <i>u</i><sub>&phi;</sub> and partition function estimate log <i>Z</i>. After training, <i>R</i><sub>&theta;</sub> is discarded and sampling runs solely through the learned ODE generator <i>G</i><sub>&phi;</sub> from a simple prior &pi;<sub>0</sub>.
+        </div>
+      </div>
+
+      <div class="pipeline-steps">
+        <div class="step-card">
+          <span class="step-num">STAGE 1 · DISCOVER</span>
+          <h4>Exploratory PT Proxy</h4>
+          <p>When explicit basin priors (GMM) are absent, short early-stopped Parallel Tempering (REMD or PT-HMC) collects rough multi-basin proxy configurations <i>D</i>.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">STAGE 2 · LIFT &amp; FIX</span>
+          <h4>Reference Map <i>R</i><sub>&theta;</sub></h4>
+          <p>Flow Matching learns a continuous map <i>R</i><sub>&theta;</sub> : <i>Y</i> &rarr; <i>X</i> from &pi;<sub>ref</sub> = <i>N</i>(0, <i>I</i>) to <i>D</i> and is then kept completely <strong>frozen</strong>.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">STAGE 3 · REWEIGHT</span>
+          <h4>RWTB Training</h4>
+          <p>Self-normalized importance weights &alpha;<sub><i>i</i></sub> &prop; &omega;<sub>&theta;</sub>(<i>y</i><sup>(<i>i</i>)</sup>) reweight squared TB residuals to jointly optimize the CNF generator <i>u</i><sub>&phi;</sub> and log <i>Z</i>.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">INFERENCE · SAMPLE</span>
+          <h4>Amortized ODE Rollout</h4>
+          <p>Discard <i>D</i> and <i>R</i><sub>&theta;</sub>. Draw independent Boltzmann samples directly via <i>x</i><sub>1</sub> = <i>G</i><sub>&phi;</sub>(<i>x</i><sub>0</sub>) integrated forward from <i>x</i><sub>0</sub> ~ &pi;<sub>0</sub>.</p>
+        </div>
+      </div>
+
+      <div class="math-grid">
+        <div class="math-card">
+          <h4>Reference Importance Weight</h4>
+          <div class="math-display">
+            <img src="assets/figures/method_weights.png" alt="Reference importance weight omega_theta and Jacobian determinant" style="max-height:84px; width:auto; margin:8px auto;">
+          </div>
+          <p style="font-size:13.5px; color:var(--ink-secondary); margin:0;">
+            Compensates for both the target Boltzmann density and the reference proposal density/Jacobian, eliminating bias toward over-sampled proposal regions.
+          </p>
+        </div>
+        <div class="math-card">
+          <h4>Empirical RWTB Objective</h4>
+          <div class="math-display">
+            <img src="assets/figures/method_rwtb_compact.png" alt="Trajectory balance residual and RWTB loss" style="max-height:88px; width:auto; margin:8px auto;">
+          </div>
+          <p style="font-size:13.5px; color:var(--ink-secondary); margin:0;">
+            Empirical batch estimator <i>L</i><sub><i>N</i></sub>(&phi;, <i>Z</i>) = &Sigma;<sub><i>i</i></sub> &alpha;<sub><i>i</i></sub> <i>r</i><sub>&phi;,<i>Z</i></sub>(<i>R</i><sub>&theta;</sub>(<i>y</i><sup>(<i>i</i>)</sup>))<sup>2</sup> with self-normalized weights &alpha;<sub><i>i</i></sub> = &omega;<sub>&theta;</sub>(<i>y</i><sup>(<i>i</i>)</sup>) / &Sigma;<sub><i>j</i></sub> &omega;<sub>&theta;</sub>(<i>y</i><sup>(<i>j</i>)</sup>), where <i>r</i><sub>&phi;,<i>Z</i></sub>(<i>x</i>) = log &pi;<sub>1</sub>(<i>x</i>) + &beta;<i>E</i>(<i>x</i>) + log <i>Z</i>.
+          </p>
+        </div>
+      </div>
+
+      <div class="theorem-strip">
+        <div class="theorem-item">
+          <strong>Theorem 4.2 · Exactness &amp; Consistency</strong>
+          Under valid lifting and support coverage (&pi;<sub>ref</sub>(<i>y</i>) &gt; 0 whenever &pi;(<i>R</i><sub>&theta;</sub>(<i>y</i>)) &gt; 0), <i>L</i><sub>RWTB</sub>(&phi;, <i>Z</i>) = <i>L</i><sub>TB</sub>(&phi;, <i>Z</i>) = 0 &hArr; &pi;<sub>1</sub> = &pi; and <i>Z</i> = <i>Z</i><sub>&beta;</sub>, with |KL(&pi; &#8741; &pi;<sub>1</sub>) &minus; log(<i>Z</i>/<i>Z</i><sub>&beta;</sub>)| &le; &radic;<i>L</i><sub>RWTB</sub>.
+        </div>
+        <div class="theorem-item">
+          <strong>Theorem 4.3 · Finite-Sample Bound</strong>
+          With <i>N</i> i.i.d. reference samples, |<i>L</i><sub><i>N</i></sub> &minus; <i>L</i><sub>RWTB</sub>| &le; <i>O</i>(<i>C</i><sup>2</sup> &radic;(exp(<i>D</i><sub>2,&theta;</sub>) / (<i>N</i>&delta;))) with probability &ge; 1 &minus; &delta;, governed by the Rényi-2 divergence <i>D</i><sub>2,&theta;</sub>.
+        </div>
+        <div class="theorem-item">
+          <strong>Appendix B.3 &amp; B.5 · Polynomial Complexity</strong>
+          In the quadratic-basin regime and under Bakry–Émery high-temperature mixing assumptions, both sample complexity and PT discovery overhead scale polynomially in dimension <i>d</i>.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="results">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">Experiments</div>
+        <h2>Benchmark &amp; Ablation Results</h2>
+        <p class="section-lead">
+          Evaluated across synthetic multi-well potentials, Lennard-Jones clusters, 60D Alanine dipeptide, and 267D Chignolin protein. Explore all tables and empirical distributions below.
+        </p>
+      </div>
+
+      <div class="tabs-bar" role="tablist">
+        <button class="tab-btn active" data-tab="tab-synthetic" role="tab" aria-selected="true">Synthetic &amp; Runtime</button>
+        <button class="tab-btn" data-tab="tab-adp" role="tab" aria-selected="false">Alanine Dipeptide (60D)</button>
+        <button class="tab-btn" data-tab="tab-chignolin" role="tab" aria-selected="false">Chignolin (267D)</button>
+        <button class="tab-btn" data-tab="tab-ablations" role="tab" aria-selected="false">Ablations &amp; Stress Tests</button>
+      </div>
+
+      <!-- TAB 1: SYNTHETIC & RUNTIME -->
+      <div class="tab-panel active" id="tab-synthetic">
+        <div class="table-wrap">
+          <div class="table-title">Table 1 · Synthetic Energy Functions (mean ± s.d. over 3 independent training runs; lower is better)</div>
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th rowspan="2">Method</th>
+                <th>MW-5 (<i>d</i>=5)</th>
+                <th colspan="2">DW-4 (<i>d</i>=8)</th>
+                <th colspan="2">LJ-13 (<i>d</i>=39)</th>
+                <th colspan="2">LJ-55 (<i>d</i>=165)</th>
+              </tr>
+              <tr>
+                <th>Sinkhorn &darr;</th>
+                <th><i>W</i><sub>2</sub> &darr;</th>
+                <th><i>E</i>(&middot;)<i>W</i><sub>2</sub> &darr;</th>
+                <th><i>W</i><sub>2</sub> &darr;</th>
+                <th><i>E</i>(&middot;)<i>W</i><sub>2</sub> &darr;</th>
+                <th><i>W</i><sub>2</sub> &darr;</th>
+                <th><i>E</i>(&middot;)<i>W</i><sub>2</sub> &darr;</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>PDDS</td><td>—</td><td>0.92 <span class="sd">±0.08</span></td><td>0.58 <span class="sd">±0.25</span></td><td>4.66 <span class="sd">±0.87</span></td><td>56.01 <span class="sd">±10.80</span></td><td>—</td><td>—</td></tr>
+              <tr><td>SCLD</td><td>0.44 <span class="sd">±0.06</span></td><td>1.30 <span class="sd">±0.64</span></td><td>0.40 <span class="sd">±0.19</span></td><td>2.93 <span class="sd">±0.19</span></td><td>27.98 <span class="sd">±1.26</span></td><td>—</td><td>—</td></tr>
+              <tr><td>PIS</td><td>0.65 <span class="sd">±0.25</span></td><td>0.68 <span class="sd">±0.28</span></td><td>0.65 <span class="sd">±0.25</span></td><td>1.93 <span class="sd">±0.07</span></td><td>18.02 <span class="sd">±1.12</span></td><td>4.79 <span class="sd">±0.45</span></td><td>228.70 <span class="sd">±131.27</span></td></tr>
+              <tr><td>DDS</td><td>0.63 <span class="sd">±0.24</span></td><td>0.92 <span class="sd">±0.11</span></td><td>0.90 <span class="sd">±0.37</span></td><td>1.99 <span class="sd">±0.13</span></td><td>24.61 <span class="sd">±8.99</span></td><td>4.60 <span class="sd">±0.09</span></td><td>173.09 <span class="sd">±18.01</span></td></tr>
+              <tr><td>LV-PIS</td><td>—</td><td>1.04 <span class="sd">±0.29</span></td><td>1.89 <span class="sd">±0.89</span></td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+              <tr><td>iDEM</td><td>—</td><td>0.70 <span class="sd">±0.06</span></td><td>0.55 <span class="sd">±0.14</span></td><td>1.61 <span class="sd">±0.01</span></td><td>30.78 <span class="sd">±24.46</span></td><td>4.69 <span class="sd">±1.52</span></td><td>93.53 <span class="sd">±16.31</span></td></tr>
+              <tr><td>AS</td><td>0.32 <span class="sd">±0.06</span></td><td>0.62 <span class="sd">±0.06</span></td><td>0.55 <span class="sd">±0.12</span></td><td>1.67 <span class="sd">±0.01</span></td><td>2.40 <span class="sd">±1.25</span></td><td>4.04 <span class="sd">±0.05</span></td><td>30.83 <span class="sd">±8.19</span></td></tr>
+              <tr><td>ASBS</td><td>0.15 <span class="sd">±0.02</span></td><td>0.43 <span class="sd">±0.05</span></td><td>0.20 <span class="sd">±0.11</span></td><td>1.59 <span class="sd">±0.03</span></td><td>1.99 <span class="sd">±1.01</span></td><td>4.00 <span class="sd">±0.03</span></td><td>28.10 <span class="sd">±8.15</span></td></tr>
+              <tr class="row-highlight"><td>PPL (Ours)</td><td>0.082 ±0.001</td><td>0.325 ±0.040</td><td>0.17 ±0.035</td><td>1.58 ±0.002</td><td>0.67 ±0.053</td><td>3.98 ±0.017</td><td>4.95 ±4.87</td></tr>
+            </tbody>
+          </table>
+          <div class="table-footnote">
+            On LJ-55 (<i>d</i>=165), PPL reduces mean energy <i>W</i><sub>2</sub> error by 82.4% vs. ASBS (4.95 vs. 28.10) while also reducing configuration <i>W</i><sub>2</sub> (3.98 vs. 4.00).
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-title">Table 4 · Total Wall-Clock Training Time (hours, single NVIDIA A100 80GB GPU + 32 CPU cores)</div>
+          <table class="results-table">
+            <thead>
+              <tr><th>Method</th><th>MW-5</th><th>DW-4</th><th>LJ-13</th><th>LJ-55</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>iDEM</td><td>0.93</td><td>4.44</td><td>6.78</td><td>7.94</td></tr>
+              <tr><td>ASBS</td><td>—</td><td>2.95</td><td>18.55</td><td>184.71</td></tr>
+              <tr class="row-highlight"><td>PPL (Ours)</td><td>0.73</td><td>1.35</td><td>0.78</td><td>5.07</td></tr>
+            </tbody>
+          </table>
+          <div class="table-footnote">
+            PPL wall-clock times include all three stages: Stage 1 PT proxy collection, Stage 2 Flow Matching training, and Stage 3 RWTB training.
+          </div>
+        </div>
+
+        <div class="four-col">
+          <div class="figure-card">
+            <img src="assets/figures/dw4_distance.png" alt="DW-4 pairwise distance histogram">
+            <div class="figure-caption">DW-4 inter-particle distance distribution</div>
+          </div>
+          <div class="figure-card">
+            <img src="assets/figures/dw4_energy.png" alt="DW-4 energy histogram">
+            <div class="figure-caption">DW-4 energy distribution</div>
+          </div>
+          <div class="figure-card">
+            <img src="assets/figures/lj13_distance.png" alt="LJ-13 pairwise distance histogram">
+            <div class="figure-caption">LJ-13 inter-particle distance distribution</div>
+          </div>
+          <div class="figure-card">
+            <img src="assets/figures/lj13_energy.png" alt="LJ-13 energy histogram">
+            <div class="figure-caption">LJ-13 energy distribution</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ALANINE DIPEPTIDE -->
+      <div class="tab-panel" id="tab-adp">
+        <div class="table-wrap">
+          <div class="table-title">Table 2 · Alanine Dipeptide (<i>d</i>=60) Torsion Marginal KL &amp; Joint Ramachandran <i>W</i><sub>2</sub> (lower is better)</div>
+          <table class="results-table">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>&phi; KL &darr;</th>
+                <th>&psi; KL &darr;</th>
+                <th>&gamma;<sub>1</sub> KL &darr;</th>
+                <th>&gamma;<sub>2</sub> KL &darr;</th>
+                <th>&gamma;<sub>3</sub> KL &darr;</th>
+                <th>Joint (&phi;, &psi;) <i>W</i><sub>2</sub> &darr;</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>PIS</td><td>0.05 <span class="sd">±0.03</span></td><td>0.38 <span class="sd">±0.49</span></td><td>5.61 <span class="sd">±1.24</span></td><td>4.49 <span class="sd">±0.03</span></td><td>4.60 <span class="sd">±0.03</span></td><td>1.27 <span class="sd">±1.19</span></td></tr>
+              <tr><td>DDS</td><td>0.03 <span class="sd">±0.01</span></td><td>0.16 <span class="sd">±0.07</span></td><td>2.44 <span class="sd">±0.96</span></td><td>0.03 <span class="sd">±0.00</span></td><td>0.03 <span class="sd">±0.00</span></td><td>0.68 <span class="sd">±0.09</span></td></tr>
+              <tr><td>AS</td><td>0.09 <span class="sd">±0.09</span></td><td>0.04 <span class="sd">±0.04</span></td><td>0.17 <span class="sd">±0.17</span></td><td>0.56 <span class="sd">±0.09</span></td><td>0.51 <span class="sd">±0.06</span></td><td>0.65 <span class="sd">±0.52</span></td></tr>
+              <tr><td>ASBS</td><td>0.02 <span class="sd">±0.00</span></td><td>0.01 <span class="sd">±0.00</span></td><td>0.03 <span class="sd">±0.01</span></td><td>0.02 <span class="sd">±0.00</span></td><td>0.02 <span class="sd">±0.00</span></td><td>0.25 <span class="sd">±0.01</span></td></tr>
+              <tr class="row-highlight"><td>PPL (Ours)</td><td>0.02 ±0.00</td><td>0.01 ±0.00</td><td>0.02 ±0.01</td><td>0.01 ±0.00</td><td>0.01 ±0.01</td><td>0.03 ±0.00</td></tr>
+            </tbody>
+          </table>
+          <div class="table-footnote">
+            Evaluated without clash rejection following the ASBS protocol (10<sup>6</sup> samples for marginal KL with 200 bins on [&minus;&pi;, &pi;); 10<sup>4</sup> samples for torus sliced <i>W</i><sub>2</sub>). PPL achieves 0.03 ± 0.00 joint (&phi;, &psi;) <i>W</i><sub>2</sub> vs. 0.25 ± 0.01 for ASBS.
+          </div>
+        </div>
+
+        <div class="two-col-equal">
+          <div class="figure-card">
+            <img src="assets/figures/adp_gt.png" alt="Alanine dipeptide Ground Truth Ramachandran plot">
+            <div class="figure-caption"><strong>(a) Ground Truth</strong> Ramachandran distribution over (&phi;, &psi;).</div>
+          </div>
+          <div class="figure-card">
+            <img src="assets/figures/adp_ppl.png" alt="Alanine dipeptide PPL Ramachandran plot">
+            <div class="figure-caption"><strong>(b) PPL (Ours)</strong> captures all three conformational basins (C7<sub>eq</sub>, C7<sub>ax</sub>, &alpha;<sub>R</sub>) with accurate relative populations.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CHIGNOLIN -->
+      <div class="tab-panel" id="tab-chignolin">
+        <div class="two-col" style="margin-bottom: 18px;">
+          <div class="table-wrap" style="margin-bottom: 0;">
+            <div class="table-title">Table 3 · Chignolin (<i>d</i>=267) Sampling Accuracy (lower is better)</div>
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th>Method</th>
+                  <th><i>E</i>(&middot;)<i>W</i><sub>2</sub> &darr;</th>
+                  <th>Dihedral <i>D</i>-<i>W</i><sub>2</sub> &darr;</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Ground Truth (subset check)</td><td>1.1715</td><td>1.4356</td></tr>
+                <tr><td>PIS (Appendix D.4)</td><td>6.24&times;10<sup>18</sup> <span class="sd">±6.75&times;10<sup>18</sup></span></td><td>7.050 <span class="sd">±0.006</span></td></tr>
+                <tr><td>ASBS (Appendix D.4)</td><td>2.73&times;10<sup>19</sup> <span class="sd">±2.28&times;10<sup>19</sup></span></td><td>5.949 <span class="sd">±0.030</span></td></tr>
+                <tr><td>SNIS</td><td>10.811 <span class="sd">±1.712</span></td><td>2.680 <span class="sd">±0.180</span></td></tr>
+                <tr><td>SMC</td><td>8.842 <span class="sd">±1.120</span></td><td>2.755 <span class="sd">±0.090</span></td></tr>
+                <tr class="row-highlight"><td>PPL (Ours)</td><td>1.583 ±0.137</td><td>1.894 ±0.080</td></tr>
+              </tbody>
+            </table>
+            <div class="table-footnote">
+              Ground Truth reports finite-sample discrepancy between independent reference subsets (10,000 samples each). PPL s.d. is across 3 training runs; SNIS/SMC s.d. is across 3 sampling runs from released checkpoints. Prior-free diffusion samplers (PIS, ASBS) diverge on 267D Chignolin due to steric-clash gradients.
+            </div>
+          </div>
+          <div class="two-col-equal" style="gap: 14px;">
+            <div class="figure-card">
+              <img src="assets/figures/chignolin_distance.png" alt="Chignolin pairwise distance distribution">
+              <div class="figure-caption">Chignolin pairwise distance histogram</div>
+            </div>
+            <div class="figure-card">
+              <img src="assets/figures/chignolin_energy_current.png" alt="Chignolin energy distribution">
+              <div class="figure-caption">Chignolin energy histogram</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="figure-card">
+          <img src="assets/figures/chignolin_rama.png" alt="Chignolin 8-residue Ramachandran matrix comparing Ground Truth and PPL">
+          <div class="figure-caption">
+            <strong>Chignolin Backbone Ramachandran Distributions Across 8 Interior Residues:</strong> Top row: Ground Truth. Bottom row: PPL (Ours). PPL reproduces conformational modes across all plotted interior residues.
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: ABLATIONS -->
+      <div class="tab-panel" id="tab-ablations">
+        <div class="two-col-equal" style="margin-bottom: 18px;">
+          <div class="table-wrap" style="margin-bottom: 0;">
+            <div class="table-title">Table 8 · Stage Ablation of RWTB (<i>E</i>(&middot;)<i>W</i><sub>2</sub> &darr;)</div>
+            <table class="results-table">
+              <thead>
+                <tr><th>System</th><th>Raw PT Proxy</th><th>FM Reference</th><th>Full PPL (RWTB)</th><th>Equal-time PT</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>LJ-13</td><td>0.844</td><td>1.382</td><td><strong>0.670</strong></td><td>0.630</td></tr>
+                <tr><td>LJ-55</td><td>30.820</td><td>55.147</td><td><strong>6.252</strong></td><td>12.340</td></tr>
+                <tr><td>Alanine dipeptide</td><td>0.894</td><td>1.225</td><td><strong>0.666</strong></td><td>0.700</td></tr>
+              </tbody>
+            </table>
+            <div class="table-footnote">
+              Controlled single-pipeline stage protocol (distinct from Table 1 multi-seed means): RWTB cuts FM reference <i>E</i>(&middot;)<i>W</i><sub>2</sub> by 51.5% (LJ-13), 88.7% (LJ-55), and 45.6% (ADP).
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin-bottom: 0;">
+            <div class="table-title">Table 7 · Incomplete Mode Coverage Stress Test on ADP (&alpha;<sub>R</sub> Retention)</div>
+            <table class="results-table">
+              <thead>
+                <tr><th>Retained &alpha;<sub>R</sub> Proxies</th><th>Mode Coverage &uarr;</th><th>Joint (&phi;, &psi;) <i>W</i><sub>2</sub> &darr;</th></tr>
+              </thead>
+              <tbody>
+                <tr class="row-highlight"><td>100%</td><td>3 / 3</td><td>0.03 ±0.00</td></tr>
+                <tr><td>60%</td><td>3 / 3</td><td>0.26 <span class="sd">±0.02</span></td></tr>
+                <tr><td>20%</td><td>3 / 3</td><td>0.53 <span class="sd">±0.14</span></td></tr>
+                <tr><td>0% (all removed)</td><td>2 / 3</td><td>1.34 <span class="sd">±0.27</span></td></tr>
+              </tbody>
+            </table>
+            <div class="table-footnote">
+              Even with only 20% of &alpha;<sub>R</sub> proxies retained, PPL covers all 3 basins and beats DDS (0.68) and AS (0.65). Removing 100% of &alpha;<sub>R</sub> proxies causes mode loss, underscoring the coverage condition.
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col-equal" style="margin-bottom: 18px;">
+          <div class="table-wrap" style="margin-bottom: 0;">
+            <div class="table-title">Table 11 · Low-ESS Direct Importance Weighting (FM+IW) vs. PPL (<i>E</i>(&middot;)<i>W</i><sub>2</sub> &darr;)</div>
+            <table class="results-table">
+              <thead>
+                <tr><th>System</th><th>ESS / Total</th><th>Rel. ESS</th><th>FM+IW</th><th>Full PPL</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>LJ-13 (<i>d</i>=39)</td><td>26 / 2,000</td><td>1.30%</td><td>1.630</td><td><strong>0.670</strong></td></tr>
+                <tr><td>LJ-55 (<i>d</i>=165)</td><td>64 / 5,000</td><td>1.28%</td><td>195.794</td><td><strong>6.252</strong></td></tr>
+                <tr><td>ADP (<i>d</i>=60)</td><td>3.12 / 256</td><td>1.22%</td><td>8.019</td><td><strong>0.666</strong></td></tr>
+              </tbody>
+            </table>
+            <div class="table-footnote">
+              Static importance reweighting collapses when relative ESS is ~1.2–1.3%, whereas RWTB leverages gradient updates to learn an accurate sampler.
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin-bottom: 0;">
+            <div class="table-title">Tables 5, 6, 12 · Reference Model &amp; Discovery/FM Budget Sensitivity (DW-4 <i>E</i>(&middot;)<i>W</i><sub>2</sub> &darr;)</div>
+            <table class="results-table">
+              <thead>
+                <tr><th>Reference / Budget Setting</th><th>Before RWTB</th><th>After RWTB</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>FM Reference (default 2k ep, 20k PT)</td><td>2.45</td><td><strong>0.17</strong></td></tr>
+                <tr><td>RealNVP Reference (20k PT)</td><td>2.48</td><td><strong>0.23</strong></td></tr>
+                <tr><td>Reduced PT Steps (16k / 10k)</td><td>—</td><td>0.34 / 0.45</td></tr>
+                <tr><td>Reduced FM Steps (1.5k / 1k)</td><td>—</td><td>0.45 / 0.63</td></tr>
+              </tbody>
+            </table>
+            <div class="table-footnote">
+              RWTB works across invertible reference choices (FM or RealNVP) and tolerates degraded early-stopped PT/FM budgets while outperforming DDS (0.90) and AS (0.55).
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom: 0;">
+          <div class="table-title">Table 10 · Stage 1 Parallel Tempering Proxy Mode Coverage &amp; Wall-Clock Collection Time</div>
+          <table class="results-table">
+            <thead>
+              <tr><th>System</th><th>DW-4 (<i>d</i>=8)</th><th>LJ-13 (<i>d</i>=39)</th><th>LJ-55 (<i>d</i>=165)</th><th>Alanine Dipeptide (<i>d</i>=60)</th><th>Chignolin (<i>d</i>=267)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Mode Coverage</td><td>4 / 4</td><td>2 / 2</td><td>2 / 2</td><td>3 / 3</td><td>10 / 10</td></tr>
+              <tr><td>Collection Time (h)</td><td>0.200</td><td>0.265</td><td>0.255</td><td>0.640</td><td>0.840</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="poster" class="alt-bg">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">Conference Poster</div>
+        <h2>NeurIPS 2026 Poster (140 × 90 cm)</h2>
+      </div>
+      <div class="poster-showcase">
+        <div class="poster-actions">
+          <span style="font-size:14px; color:var(--ink-secondary);">Complete camera-ready conference poster summarizing motivation, RWTB theory, and all benchmark results.</span>
+          <a class="btn btn-primary" href="assets/poster/PPL_NeurIPS2026_poster_v17.pdf" target="_blank" rel="noopener">Download Full Poster PDF (10.5 MB)</a>
+        </div>
+        <a href="assets/poster/PPL_NeurIPS2026_poster_v17.pdf" target="_blank" rel="noopener">
+          <img src="assets/poster/PPL_NeurIPS2026_poster_v17_preview.png" alt="PPL NeurIPS 2026 Poster Preview">
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section id="code">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">Open Source</div>
+        <h2>Code Release Status</h2>
+        <p class="section-lead">
+          Source code for <a href="https://github.com/WeiLab-Fudan/PPL" target="_blank" rel="noopener">WeiLab-Fudan/PPL</a> is being released progressively. Verified pipelines for <strong>DW-4</strong> and <strong>Alanine Dipeptide (ADP)</strong> are available now; remaining benchmarks are undergoing final cleanup.
+        </p>
+      </div>
+      <div class="table-wrap">
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th>Benchmark System</th>
+              <th>Dimension</th>
+              <th>Coordinates &amp; Prior</th>
+              <th>Status</th>
+              <th>Repository Path</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>DW-4 (Double-Well)</td>
+              <td><i>d</i>=8</td>
+              <td>Cartesian · High-Temp REMD (<i>T</i>=20) + EGNN</td>
+              <td><span class="badge-released">Released</span></td>
+              <td><a href="https://github.com/WeiLab-Fudan/PPL/blob/main/msampler/configs/dw4.py" target="_blank" rel="noopener"><code>msampler/configs/dw4.py</code></a></td>
+            </tr>
+            <tr>
+              <td>Alanine Dipeptide (ADP)</td>
+              <td><i>d</i>=60 / 79</td>
+              <td>Internal (<code>bgflow</code>) · High-Temp REMD (600 K) + VelocityNet</td>
+              <td><span class="badge-released">Released</span></td>
+              <td><a href="https://github.com/WeiLab-Fudan/PPL/blob/main/msampler/configs/adp.py" target="_blank" rel="noopener"><code>msampler/configs/adp.py</code></a></td>
+            </tr>
+            <tr>
+              <td>LJ-13</td>
+              <td><i>d</i>=39</td>
+              <td>Cartesian · PT-HMC + EGNN</td>
+              <td><span class="badge-soon">Coming Soon</span></td>
+              <td><code>—</code></td>
+            </tr>
+            <tr>
+              <td>LJ-55</td>
+              <td><i>d</i>=165</td>
+              <td>Cartesian · REMD + EGNN</td>
+              <td><span class="badge-soon">Coming Soon</span></td>
+              <td><code>—</code></td>
+            </tr>
+            <tr>
+              <td>Chignolin</td>
+              <td><i>d</i>=267</td>
+              <td>Internal (<code>bgflow</code>) · OpenMM REMD + MLP</td>
+              <td><span class="badge-soon">Coming Soon</span></td>
+              <td><code>—</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="citation" class="alt-bg">
+    <div class="container">
+      <div class="section-header">
+        <div class="section-kicker">Citation &amp; Acknowledgement</div>
+        <h2>BibTeX</h2>
+      </div>
+      <div class="bib-wrap">
+        <button class="copy-btn" id="copy-bib-btn" type="button">Copy BibTeX</button>
+<pre id="bib-text" style="margin:0;">@inproceedings{tian2026ppl,
+  title     = {High-Fidelity Boltzmann Sampling via Physical Prior Lifted Continuous GFlowNets},
+  author    = {Tian, Xizhi and Deng, Wenhao and Hui, Haojia and Chen, Hang and Wei, Long},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2026},
+  url       = {https://neurips.cc/virtual/2026/poster/154030}
+}</pre>
+      </div>
+      <p style="margin-top:16px; font-size:14px; color:var(--ink-secondary);">
+        <strong>Acknowledgement:</strong> This research is supported by Grant <code>JIH2325037Y</code> from Fudan University. Computations were performed using the CFFF platform of Fudan University.
+      </p>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      WeiLab · Fudan University &nbsp;·&nbsp; <a href="https://github.com/WeiLab-Fudan/PPL" target="_blank" rel="noopener">GitHub Repository</a> &nbsp;·&nbsp; <a href="https://neurips.cc/virtual/2026/poster/154030" target="_blank" rel="noopener">NeurIPS 2026</a>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+        const panel = document.getElementById(target);
+        if (panel) panel.classList.add('active');
+      });
+    });
+
+    const copyBtn = document.getElementById('copy-bib-btn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        const txt = document.getElementById('bib-text').innerText;
+        try {
+          await navigator.clipboard.writeText(txt);
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => { copyBtn.textContent = 'Copy BibTeX'; }, 1800);
+        } catch {
+          copyBtn.textContent = 'Select & Copy';
+        }
+      });
+    }
+  </script>
+</body>
+</html>
